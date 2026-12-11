@@ -7,15 +7,14 @@
   --text: #242424;
   --muted: #5f6570;
   --line: #e5e7eb;
-  --sand: #e3dccd;
   /* Status chips only; each passes 4.5:1 on white. */
   --good: #15803d;
   --bad: #b91c1c;
   --warn: #b45309;
   --info: #1d4ed8;
   --radius: 16px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
-  --shadow-up: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.06);
+  --shadow: none;
+  --shadow-up: none;
   --display: "Cal Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
   --sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -124,21 +123,13 @@ button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(
 
 /* ---------- hero (before a plan) ---------- */
 
-.empty { text-align: center; padding: 72px 8px 8px; color: var(--muted); }
+.empty { text-align: center; padding: 18vh 8px 8px; color: var(--muted); }
 .empty > p:not(.hero) { font-size: 18px; margin: 40px auto; max-width: 560px; }
 .error { color: var(--bad); }
-.pill {
-  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 999px;
-  padding: 4px 12px 4px 4px; font-size: 13px; color: var(--muted); background: var(--bg); box-shadow: var(--shadow);
-}
-.pill b {
-  font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text);
-  border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; background: var(--alt);
-}
 .hero {
   font-family: var(--display); font-weight: 400; font-synthesis: none; color: var(--text);
   font-size: clamp(34px, 4.6vw, 64px); line-height: 1.08; letter-spacing: -0.01em;
-  max-width: 940px; margin: 28px auto 0; text-wrap: balance;
+  max-width: 940px; margin: 0 auto; text-wrap: balance;
 }
 .obj {
   display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; position: relative; top: -0.05em;
@@ -170,28 +161,6 @@ button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(
 .obj-chip i { font-style: normal; display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: #ea580c; color: #fff; font-size: 0.85em; }
 @keyframes pop { from { opacity: 0; transform: scale(0.4); } }
 
-.showcase {
-  margin: 48px auto 0; border-radius: var(--radius); padding: clamp(16px, 4vw, 48px);
-  background-color: var(--sand);
-  /* Two square checkerboards at different sizes read as a pixel mosaic. */
-  background-image:
-    conic-gradient(rgba(255, 255, 255, 0.34) 25%, transparent 0 50%, rgba(255, 255, 255, 0.34) 0 75%, transparent 0),
-    conic-gradient(rgba(36, 36, 36, 0.06) 25%, transparent 0 50%, rgba(36, 36, 36, 0.06) 0 75%, transparent 0);
-  background-size: 16px 16px, 56px 56px;
-}
-.browser { background: var(--bg); border-radius: 12px; border: 1px solid var(--line); box-shadow: var(--shadow-up); overflow: hidden; text-align: left; }
-.browser-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; background: var(--alt); border-bottom: 1px solid var(--line); }
-.browser-bar i { width: 10px; height: 10px; border-radius: 50%; background: #d1d5db; }
-.browser-bar span { margin-left: 10px; font-size: 12px; color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 10px; }
-.browser-body { padding: 18px; display: grid; gap: 16px; }
-.mock-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.mock-cards div { background: var(--alt); border-radius: 10px; padding: 10px 12px; display: grid; }
-.mock-cards small { font-size: 11px; color: var(--muted); }
-.mock-cards b { font-family: var(--display); font-weight: 400; font-synthesis: none; font-size: clamp(14px, 2vw, 20px); }
-.mock-chart { width: 100%; height: 110px; display: block; }
-.mock-line { fill: none; stroke: var(--text); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.mock-limit { fill: none; stroke: #9ca3af; stroke-width: 1.5; stroke-dasharray: 3 5; vector-effect: non-scaling-stroke; }
-.mock-chart circle { fill: var(--good); }
 
 /* ---------- results ---------- */
 
@@ -230,7 +199,6 @@ button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(
 
 .two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
 .two .panel + .panel { margin-top: 0; }
-.two .panel:last-child { background: var(--alt); box-shadow: none; }
 .reasons { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text); font-size: 15px; }
 .reasons li.warn { color: var(--warn); }
 .reasons li.bad { color: var(--bad); }
@@ -325,9 +293,6 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 32px
   .feed li time { grid-column: 1; }
   .feed li .kind { grid-column: 2; }
   .feed li .body { grid-column: 1 / -1; }
-  .mock-cards { grid-template-columns: 1fr 1fr; }
-  .mock-cards div:last-child { display: none; }
-  .showcase { margin-top: 32px; }
   /* Keep the chart's labels readable: scroll it sideways instead of shrinking it. */
   .chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .chart svg { min-width: 600px; }
