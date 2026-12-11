@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Igris: exit Solana positions without wrecking the price</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 4 8v8c0 7 5 12 12 14 7-2 12-7 12-14V8L16 2Z" /><path class="cut" d="M10 20 16 10l6 10" /></svg>
+      <div>
+        <h1>Igris</h1>
+        <p>Exit large Solana positions without wrecking the price.</p>
+      </div>
+    </div>
+    <div class="status" id="status">Connecting…</div>
+  </header>
+
+  <main>
+    <section class="panel setup">
+      <h2>What do you want to sell?</h2>
+      <form id="plan-form" autocomplete="off">
+        <label>Token mint
+          <input name="mint" required spellcheck="false" placeholder="Solana token mint address" />
+        </label>
+        <div class="quick" id="quick" aria-label="Examples"></div>
+        <label>Amount (tokens)
+          <input name="amount" type="number" min="0" step="any" required placeholder="e.g. 5000000" />
+        </label>
+        <fieldset class="modes">
+          <legend>Mode</legend>
+          <label><input type="radio" name="mode" value="patient" /> <span><b>Patient</b> 0.5% impact max</span></label>
+          <label><input type="radio" name="mode" value="normal" checked /> <span><b>Normal</b> 1% impact max</span></label>
+          <label><input type="radio" name="mode" value="urgent" /> <span><b>Urgent</b> 3% impact max</span></label>
+        </fieldset>
+        <label>Minutes between tranches
+          <input name="interval" type="number" min="1" max="240" value="5" />
+        </label>
+        <button type="submit" id="plan-btn">Plan exit</button>
+        <p class="fine">Reads live CoinGecko onchain data and Jupiter quotes. Nothing is sent until you run the agent.</p>
+      </form>
+
+      <div id="fund" class="fund" hidden>
+        <h2>Agent wallet</h2>
+        <p class="fine">Igris sells from its own wallet, never yours. Send it only what you want sold.</p>
+        <code id="agent-addr"></code>
+        <div id="agent-bal" class="fine"></div>
+        <button type="button" id="connect-btn" class="ghost">Connect Phantom</button>
+        <button type="button" id="fund-btn" class="ghost" hidden>Send tokens to agent</button>
+        <p id="fund-msg" class="fine"></p>
+      </div>
+    </section>
+
+    <section class="results" id="results">
+      <div class="empty" id="empty">
+        <p>Pick a token and an amount to see what selling it all at once would cost, and how Igris would do it instead.</p>
+      </div>
+
+      <div id="analysis" hidden>
+        <div class="token-head" id="token-head"></div>
+
+        <div class="cards">
+          <div class="card bad"><span>Sell it all at once</span><strong id="c-once"></strong><em id="c-once-sub"></em></div>
+          <div class="card good"><span>Igris plan</span><strong id="c-plan"></strong><em id="c-plan-sub"></em></div>
+          <div class="card"><span>You keep</span><strong id="c-save"></strong><em id="c-save-sub"></em></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Price impact by sale size</h2>
+            <div class="legend">
+              <span class="lg measured">Live Jupiter quotes</span>
+              <span class="lg model">CoinGecko depth model</span>
+              <span class="lg limit">Mode limit</span>
+            </div>
+          </div>
+          <div id="chart" class="chart" role="img" aria-label="Price impact by sale size"></div>
+        </div>
+
+        <div class="two">
+          <div class="panel">
+            <h2>Why this plan</h2>
+            <ul id="reasons" class="reasons"></ul>
+          </div>
+          <div class="panel">
+            <h2>Market <small>(CoinGecko onchain)</small></h2>
+            <dl id="market" class="market"></dl>
+          </div>
+        </div>
+
+        <div class="panel run">
+          <div class="panel-head">
+            <h2>Run the agent</h2>
+            <div class="run-ctl">
+              <select id="run-kind" aria-label="What the agent does">
+                <option value="exit">Sell now</option>
+                <option value="guard">Guard: sell on a rug signal</option>
+              </select>
+              <input id="stop-loss" type="number" step="any" min="0" placeholder="Stop-loss $" aria-label="Stop-loss price in USD" hidden />
+              <label class="live-toggle" id="live-wrap" hidden><input type="checkbox" id="live" /> Live swaps</label>
+              <button type="button" id="run-btn">Start dry run</button>
+              <button type="button" id="stop-btn" class="ghost" hidden>Stop</button>
+            </div>
+          </div>
+          <p class="fine" id="run-note">Dry run: the agent reads the live market and quotes every tranche, but sends nothing. Tranches are 3 seconds apart so you can watch it work.</p>
+          <div class="progress" id="progress" hidden><div id="progress-bar"></div><span id="progress-text"></span></div>
+          <ol id="feed" class="feed"></ol>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    Market data by <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>.
+    Swaps by <a href="https://jup.ag" target="_blank" rel="noopener">Jupiter</a> on Solana.
+  </footer>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

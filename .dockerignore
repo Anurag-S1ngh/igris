@@ -1,0 +1,9 @@
+node_modules
+.env
+.env.*
+logs
+docs
+test
+.git
+*.keypair.json
+id.json
