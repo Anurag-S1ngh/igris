@@ -146,7 +146,7 @@ button.ghost:hover { background: var(--alt); }
 }
 .obj {
   display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; position: relative; top: -0.05em;
-  height: 0.78em; margin: 0 0.16em; border-radius: 0.2em; background: var(--bg);
+  height: 0.78em; margin: 0 0.06em 0 0.2em; border-radius: 0.2em; background: var(--bg);
   border: 1px solid var(--line); box-shadow: var(--shadow-up);
   animation: pop 0.28s var(--spring) both;
 }
@@ -154,11 +154,19 @@ button.ghost:hover { background: var(--alt); }
 .obj-mark svg { width: 58%; height: 58%; }
 .obj-mark path { fill: #fff; }
 .obj-mark .cut { fill: none; stroke: var(--text); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.obj-clock { width: 0.78em; border-radius: 50%; animation-delay: 0.3s; }
+.obj-clock {
+  width: 0.78em; border-radius: 50%; animation-delay: 0.3s;
+  background:
+    linear-gradient(var(--muted), var(--muted)) 50% 7% / 0.03em 0.08em no-repeat,
+    linear-gradient(var(--muted), var(--muted)) 50% 93% / 0.03em 0.08em no-repeat,
+    linear-gradient(var(--muted), var(--muted)) 7% 50% / 0.08em 0.03em no-repeat,
+    linear-gradient(var(--muted), var(--muted)) 93% 50% / 0.08em 0.03em no-repeat,
+    var(--bg);
+}
 .obj-clock::after { content: ""; width: 0.07em; height: 0.07em; border-radius: 50%; background: var(--text); }
 .obj-clock .hand { position: absolute; left: 50%; bottom: 50%; width: 0.045em; background: var(--text); border-radius: 1em; transform-origin: bottom center; }
-.obj-clock .h { height: 0.2em; transform: translateX(-50%) rotate(-60deg); }
-.obj-clock .m { height: 0.28em; transform: translateX(-50%) rotate(30deg); }
+.obj-clock .h { height: 0.17em; width: 0.055em; transform: translateX(-50%) rotate(120deg); }
+.obj-clock .m { height: 0.26em; transform: translateX(-50%) rotate(0deg); }
 .obj-chip {
   gap: 0.18em; padding: 0 0.28em 0 0.18em; font-family: var(--sans); font-size: 0.3em; height: 2.5em;
   font-weight: 600; letter-spacing: 0; border-radius: 999px; animation-delay: 0.45s; top: -0.15em;
