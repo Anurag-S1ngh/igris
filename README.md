@@ -74,6 +74,18 @@ Plan links: `/?mint=<MINT>&amount=<TOKENS>` opens with the plan already made. Ad
 docker build -t igris . && docker run -p 3000:3000 -e COINGECKO_API_KEY=... igris
 ```
 
+On **Render** (free plan), click [Deploy to Render](https://render.com/deploy?repo=https://github.com/Anurag-S1ngh/igris) and paste your CoinGecko key when asked: `render.yaml` sets up the rest. A free Render service sleeps after 15 minutes idle and takes about a minute to wake.
+
+On **Cloudflare** it runs as a Cloudflare Container behind a small Worker (`deploy/cloudflare/`). It needs Docker running locally and a Workers Paid plan:
+
+```bash
+cd deploy/cloudflare && npm install
+npx wrangler deploy
+npx wrangler secret put COINGECKO_API_KEY
+```
+
+The Cloudflare deployment never gets an agent key, so it can only plan, dry-run and guard: it cannot send a swap.
+
 ## Use it from an AI assistant (MCP)
 
 Igris is also an MCP server, so Claude Desktop, Claude Code, Cursor or any MCP client can plan exits and run them as dry runs in conversation ("what would it cost to sell 2M WIF, and how should I do it?").

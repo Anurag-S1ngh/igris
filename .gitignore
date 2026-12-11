@@ -6,3 +6,4 @@ logs/
 *.keypair.json
 id.json
 .DS_Store
+.wrangler/

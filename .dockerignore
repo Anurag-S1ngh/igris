@@ -7,3 +7,7 @@ test
 .git
 *.keypair.json
 id.json
+**/node_modules
+deploy
+.github
+.wrangler

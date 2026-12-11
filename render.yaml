@@ -1,0 +1,15 @@
+# Render Blueprint: deploys the dashboard from the Dockerfile on Render's free plan.
+# Live swaps stay off (no IGRIS_ALLOW_LIVE, no AGENT_SECRET_KEY): plans, dry runs and guards only.
+services:
+  - type: web
+    runtime: docker
+    name: igris
+    plan: free
+    healthCheckPath: /api/status
+    envVars:
+      - key: COINGECKO_API_KEY
+        sync: false # Render asks for it when the Blueprint is created
+      - key: COINGECKO_PLAN
+        value: pro # "demo" for a free CoinGecko Demo key
+      - key: TRUST_PROXY
+        value: "1"
