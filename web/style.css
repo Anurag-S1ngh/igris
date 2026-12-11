@@ -94,15 +94,13 @@ input::placeholder { color: #8a909b; }
   background: var(--bg); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow);
   padding: 4px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 999px;
 }
-.quick button:hover { border-color: #d1d5db; }
 .modes { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .modes legend { font-size: 14px; font-weight: 500; margin-bottom: 6px; padding: 0; }
 .modes label {
   display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--line);
   border-radius: 12px; padding: 10px 12px; cursor: pointer; box-shadow: var(--shadow);
-  transition: border-color 0.15s ease, transform 0.2s ease;
+  transition: border-color 0.15s ease;
 }
-.modes label:hover { transform: translateY(-1px); }
 .modes label:has(input:checked) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
 .modes label:has(input:focus-visible) { outline: 2px solid var(--text); outline-offset: 2px; }
 .modes span b { font-weight: 600; margin-right: 6px; color: var(--text); }
@@ -112,14 +110,12 @@ input::placeholder { color: #8a909b; }
 button {
   background: var(--text); color: #fff; border: 1px solid var(--text); border-radius: 12px;
   padding: 12px 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer;
-  transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.15s ease;
+  transition: transform 0.1s ease;
 }
-button:hover { background: #000; }
 button:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: 0.5; cursor: progress; }
 #plan-btn { min-height: 52px; border-radius: 14px; font-size: 16px; }
 button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow-up); }
-button.ghost:hover { background: var(--alt); }
 .fine { color: var(--muted); font-size: 13px; margin: 0; }
 
 .fund { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); display: grid; gap: 10px; }
@@ -207,9 +203,7 @@ button.ghost:hover { background: var(--alt); }
 .card {
   background: var(--alt); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 18px; display: grid; gap: 6px; align-content: start;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
-.card:hover { transform: translateY(-2px); box-shadow: var(--shadow-up); }
 .card span { color: var(--muted); font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
 .card strong { font-family: var(--display); font-size: 32px; font-weight: 400; font-synthesis: none; line-height: 1.1; letter-spacing: -0.01em; }
 .card em { font-style: normal; color: var(--muted); font-size: 13px; }
@@ -255,7 +249,6 @@ button.ghost:hover { background: var(--alt); }
   all: unset; cursor: pointer; font: inherit; color: var(--text); min-height: 24px;
   text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
 }
-.options .row-pick:hover { text-decoration-color: var(--text); }
 .options .row-pick:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
 .options tr.selected td:first-child { box-shadow: inset 3px 0 0 var(--text); }
 .options tr.best td:last-child { color: var(--good); font-weight: 700; }
