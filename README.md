@@ -4,6 +4,8 @@
 
 It can also **guard** a position you are not selling yet: it watches the token's CoinGecko market and, when liquidity is pulled, the price crashes or sellers swamp buyers, it gets you out on its own.
 
+**Live demo: https://igris-09i5.onrender.com** (dry runs only; the free instance may take up to a minute to wake). Try the [5M JUP plan](https://igris-09i5.onrender.com/?mint=JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN&amount=5000000), a [BONK dry-run exit](https://igris-09i5.onrender.com/?mint=DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263&amount=40000000000&autorun=1) or a [WIF guard](https://igris-09i5.onrender.com/?mint=EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm&amount=150000&guard=1&stopLoss=0.2&autorun=1).
+
 Built for the [Long Tail: AI Agents with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data) track.
 
 > Example, from live data on 11 Dec 2026: selling 5,000,000 JUP ($940k) in one swap had **22.6%** price impact. Igris's plan (74 tranches over about 6 hours) keeps about **$212,000** more.
