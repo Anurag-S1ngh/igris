@@ -93,6 +93,7 @@ form.addEventListener("submit", async (ev) => {
   const btn = $("plan-btn");
   btn.disabled = true;
   btn.textContent = "Reading the market…";
+  $("results").setAttribute("aria-busy", "true");
   $("empty").hidden = false;
   $("empty").replaceChildren(h("p", {}, "Fetching CoinGecko pool data and quoting the sale on Jupiter at ten sizes…"));
   try {
@@ -104,10 +105,11 @@ form.addEventListener("submit", async (ev) => {
   } catch (e) {
     $("analysis").hidden = true;
     $("empty").hidden = false;
-    $("empty").replaceChildren(h("p", { class: "error" }, e.message));
+    $("empty").replaceChildren(h("p", { class: "error", role: "alert" }, e.message));
   } finally {
     btn.disabled = false;
     btn.textContent = "Plan exit";
+    $("results").removeAttribute("aria-busy");
   }
 });
 
@@ -173,7 +175,7 @@ function renderOptions(a) {
     const tr = h(
       "tr",
       { class: [o.id === a.recommended ? "best" : "", o.id === selected ? "selected" : "", o.id !== "at_once" ? "pick" : ""].join(" ").trim() || undefined, title: o.id !== "at_once" ? `Plan with ${OPTION_NAMES[o.id]} mode` : undefined },
-      h("td", {}, OPTION_NAMES[o.id], o.id === a.recommended ? h("span", { class: "badge" }, "best") : null),
+      h("td", {}, o.id !== "at_once" ? h("button", { type: "button", class: "row-pick", "aria-label": `Plan with ${OPTION_NAMES[o.id]} mode`, "aria-pressed": o.id === selected ? "true" : "false" }, OPTION_NAMES[o.id]) : OPTION_NAMES[o.id], o.id === a.recommended ? h("span", { class: "badge" }, "best") : null),
       h("td", {}, num(o.tranches, 0)),
       h("td", {}, duration(o.etaMin)),
       h("td", {}, usd(o.impactCostUsd, 0), h("small", {}, ` ${pct(o.impact)}/sale`)),
@@ -213,9 +215,11 @@ function renderSafety(r) {
     ["GeckoTerminal score", i.gtScore === undefined ? "unknown" : `${num(i.gtScore, 0)} / 100`],
   ];
   el.replaceChildren(
+    ...[
     h("div", { class: `level ${r.level}` }, r.level === "ok" ? "No warning signs" : r.level === "watch" ? "Worth knowing" : "Danger"),
     h("dl", { class: "market" }, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
     r.flags.length ? h("ul", { class: "reasons flags" }, ...r.flags.map((f) => h("li", { class: f.level === "danger" ? "bad" : "warn" }, f.message))) : null,
+    ].filter(Boolean),
   );
 }
 
@@ -263,12 +267,16 @@ function drawChart(a) {
   const near = (usdV) => pts.reduce((b, c) => (Math.abs(Math.log(c.sellUsd / usdV)) < Math.abs(Math.log(b.sellUsd / usdV)) ? c : b), pts[0]);
   if (!a.fitsAtOnce) {
     const tx = lx(a.plan.trancheUsd), ty = ly(near(a.plan.trancheUsd).measured ?? a.plan.estImpactPerTranche);
-    svg.append(s("circle", { class: "tranche", cx: tx, cy: ty, r: 6 }), s("text", { class: "tag", x: tx + 10, y: ty - 10 }, `Igris tranche ${usd(a.plan.trancheUsd)}`));
+    const right = tx > W * 0.7; // near the right edge, put the label on the left so it is not cut off
+    svg.append(s("circle", { class: "tranche", cx: tx, cy: ty, r: 6 }), s("text", { class: "tag", x: right ? tx - 10 : tx + 10, y: ty - 10, "text-anchor": right ? "end" : "start" }, `Igris tranche ${usd(a.plan.trancheUsd)}`));
   }
   const wx = lx(a.plan.positionUsd), wy = ly(a.allAtOnce.impact);
   svg.append(s("circle", { class: "whole", cx: wx, cy: wy, r: 6 }), s("text", { class: "tag", x: wx - 10, y: wy - 12, "text-anchor": "end" }, `All at once: ${pct(a.allAtOnce.impact)}`));
 
   $("chart").replaceChildren(svg);
+  $("chart").setAttribute("aria-label", a.fitsAtOnce
+    ? `Price impact by sale size. Selling it all at once moves the price ${pct(a.allAtOnce.impact)}, within the mode limit of ${pct(limit)}.`
+    : `Price impact by sale size. Selling it all at once moves the price ${pct(a.allAtOnce.impact)}; each Igris tranche of ${usd(a.plan.trancheUsd)} stays under the mode limit of ${pct(limit)}.`);
 }
 
 // ---------- run ----------
@@ -327,7 +335,7 @@ $("run-btn").addEventListener("click", async () => {
     state.run = { id: run.id, total: undefined, sold: 0 };
     follow(run.id);
   } catch (e) {
-    $("feed").append(h("li", { class: "error" }, h("time", {}, ""), h("span", { class: "kind" }, "error"), h("div", { class: "body" }, e.message)));
+    $("feed").append(h("li", { class: "error", role: "alert" }, h("time", {}, ""), h("span", { class: "kind" }, "error"), h("div", { class: "body" }, e.message)));
     setRunning(false);
   }
 });

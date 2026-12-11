@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Igris: exit Solana positions without wrecking the price</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cal+Sans&amp;family=Inter:wght@400;500;600;700&amp;display=swap" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
@@ -16,7 +19,7 @@
         <p>Exit large Solana positions without wrecking the price.</p>
       </div>
     </div>
-    <div class="status" id="status">Connecting…</div>
+    <div class="status" id="status" role="status">Connecting…</div>
   </header>
 
   <main>
@@ -55,8 +58,18 @@
     </section>
 
     <section class="results" id="results">
-      <div class="empty" id="empty">
-        <p>Pick a token and an amount to see what selling it all at once would cost, and how Igris would do it instead.</p>
+      <div class="empty" id="empty" aria-live="polite">
+        <span class="pill"><b>Dry run</b> Nothing is sent until you run the agent</span>
+        <p class="hero">Pick a token<span class="obj obj-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2 4 8v8c0 7 5 12 12 14 7-2 12-7 12-14V8L16 2Z" /><path class="cut" d="M10 20 16 10l6 10" /></svg></span> and an amount to see what selling it all at once would cost, and how Igris<span class="obj obj-clock" aria-hidden="true"><i class="hand h"></i><i class="hand m"></i></span> would do it instead<span class="obj obj-chip" aria-hidden="true"><i>✓</i>Sold</span>.</p>
+        <div class="showcase" aria-hidden="true">
+          <div class="browser">
+            <div class="browser-bar"><i></i><i></i><i></i><span>igris · exit plan</span></div>
+            <div class="browser-body">
+              <div class="mock-cards"><div><small>All at once</small><b>−22.8%</b></div><div><small>Igris plan</small><b>78 tranches</b></div><div><small>You keep</small><b>+$208k</b></div></div>
+              <svg class="mock-chart" viewBox="0 0 400 120" preserveAspectRatio="none"><path class="mock-limit" d="M0 104H400" /><path class="mock-line" d="M0 108 C120 107 200 104 260 96 S340 60 400 12" /><circle cx="70" cy="107" r="5" /></svg>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div id="analysis" hidden>
@@ -121,7 +134,7 @@
             </div>
           </div>
           <p class="fine" id="run-note">Dry run: the agent reads the live market and quotes every tranche, but sends nothing. Tranches are 3 seconds apart so you can watch it work.</p>
-          <div class="progress" id="progress" hidden><div id="progress-bar"></div><span id="progress-text"></span></div>
+          <div class="progress" id="progress" hidden><div id="progress-bar"></div><span id="progress-text" aria-live="polite"></span></div>
           <ol id="feed" class="feed"></ol>
         </div>
       </div>
