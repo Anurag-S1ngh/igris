@@ -130,9 +130,13 @@ function renderAnalysis(a) {
     $("c-save-sub").textContent = "This size is already safe to sell at once";
   } else {
     $("c-plan").textContent = `${num(p.tranches, 0)} tranches`;
-    $("c-plan-sub").textContent = `${usd(p.trancheUsd)} every ${p.intervalMin} min · ${duration(p.etaMin)} · ~${pct(p.estImpactPerTranche)} each`;
-    $("c-save").textContent = usd(a.estSavedUsd);
-    $("c-save-sub").textContent = "more than selling it all at once (live quotes)";
+    const measured = a.options.find((o) => o.id === p.mode)?.impact ?? p.estImpactPerTranche;
+    $("c-plan-sub").textContent = `${usd(p.trancheUsd)} every ${p.intervalMin} min · ${duration(p.etaMin)} · ${pct(measured)} impact each (live quote)`;
+    $("c-save").textContent = `${usdShort(a.estSavedLowUsd)}–${usdShort(a.estSavedUsd)}`;
+    $("c-save-sub").textContent =
+      a.priceRiskUsd > 0
+        ? `more than selling at once · ±${usdShort(a.priceRiskUsd)} price risk while it sells`
+        : "more than selling it all at once (live quotes)";
   }
 
   const reasons = $("reasons");
@@ -155,7 +159,64 @@ function renderAnalysis(a) {
   $("market").replaceChildren(...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)]));
 
   drawChart(a);
+  renderOptions(a);
+  renderSafety(a.safety);
   resetRun();
+}
+
+const OPTION_NAMES = { at_once: "All at once", urgent: "Urgent", normal: "Normal", patient: "Patient" };
+
+function renderOptions(a) {
+  const selected = state.input?.mode;
+  const head = h("tr", {}, ...["", "Sales", "Time", "Impact cost", "Price risk (1σ)", "Total"].map((t) => h("th", {}, t)));
+  const rows = a.options.map((o) => {
+    const tr = h(
+      "tr",
+      { class: [o.id === a.recommended ? "best" : "", o.id === selected ? "selected" : "", o.id !== "at_once" ? "pick" : ""].join(" ").trim() || undefined, title: o.id !== "at_once" ? `Plan with ${OPTION_NAMES[o.id]} mode` : undefined },
+      h("td", {}, OPTION_NAMES[o.id], o.id === a.recommended ? h("span", { class: "badge" }, "best") : null),
+      h("td", {}, num(o.tranches, 0)),
+      h("td", {}, duration(o.etaMin)),
+      h("td", {}, usd(o.impactCostUsd, 0), h("small", {}, ` ${pct(o.impact)}/sale`)),
+      h("td", {}, o.priceRiskUsd > 0 ? `±${usd(o.priceRiskUsd, 0)}` : "–"),
+      h("td", {}, usd(o.totalUsd, 0)),
+    );
+    if (o.id !== "at_once") {
+      tr.addEventListener("click", () => {
+        const radio = form.querySelector(`input[name="mode"][value="${o.id}"]`);
+        if (radio && !radio.checked && !$("plan-btn").disabled) {
+          radio.checked = true;
+          form.requestSubmit();
+        }
+      });
+    }
+    return tr;
+  });
+  $("options").replaceChildren(h("thead", {}, head), h("tbody", {}, ...rows));
+  $("options-note").textContent =
+    `${a.recommendedWhy} Impact cost counts the pessimistic case where half of each sale's price drop is still there at the next sale. Click a mode to plan with it.`;
+}
+
+function renderSafety(r) {
+  const el = $("safety");
+  if (!r) {
+    el.replaceChildren(h("p", { class: "fine" }, "CoinGecko token info could not be read; the exit does not depend on it."));
+    return;
+  }
+  const i = r.info;
+  const yes = (v, on, off) => (v === undefined ? "unknown" : v ? on : off);
+  const rows = [
+    ["Mint authority", yes(i.mintAuthority, "active", "revoked")],
+    ["Freeze authority", yes(i.freezeAuthority, "active", "revoked")],
+    ["Holders", i.holders === undefined ? "unknown" : num(i.holders, 0)],
+    ["Top 10 wallets hold", i.top10Pct === undefined ? "unknown" : `${num(i.top10Pct, 1)}%`],
+    ["Honeypot", yes(i.honeypot, "yes", "no")],
+    ["GeckoTerminal score", i.gtScore === undefined ? "unknown" : `${num(i.gtScore, 0)} / 100`],
+  ];
+  el.replaceChildren(
+    h("div", { class: `level ${r.level}` }, r.level === "ok" ? "No warning signs" : r.level === "watch" ? "Worth knowing" : "Danger"),
+    h("dl", { class: "market" }, ...rows.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
+    r.flags.length ? h("ul", { class: "reasons flags" }, ...r.flags.map((f) => h("li", { class: f.level === "danger" ? "bad" : "warn" }, f.message))) : null,
+  );
 }
 
 // ---------- chart ----------
@@ -297,6 +358,7 @@ function addEntry(e) {
     if (d.explorer) meta.push(h("a", { href: d.explorer, target: "_blank", rel: "noopener" }, "View on Solscan"));
     updateProgress(d);
   }
+  if (e.kind === "safety") meta.push((d.flags || []).map((x) => `${x.level}: ${x.id.replace("_", " ")}`).join(" · "));
   if (e.kind === "risk") meta.push((d.signals || []).map((x) => `${x.level}: ${x.id.replace("_", " ")}`).join(" · "));
   const cites = (e.citations || []).length
     ? h(

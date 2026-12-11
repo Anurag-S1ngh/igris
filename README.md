@@ -8,9 +8,31 @@ It can also **guard** a position you are not selling yet: it watches the token's
 
 Built for the [Long Tail: AI Agents with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data) track.
 
-> Example, from live data on 11 Dec 2026: selling 5,000,000 JUP ($940k) in one swap had **22.6%** price impact. Igris's plan (74 tranches over about 6 hours) keeps about **$212,000** more.
+> Example, from live data on 11 Dec 2026: selling 5,000,000 JUP ($952k) in one swap had **22.75%** price impact. Igris's plan (78 tranches over about 6.4 hours) keeps about **$208k–$213k** more, against about ±$14k of price risk while it sells, which is why it recommends that pace over the slower one.
+
+| | |
+|---|---|
+| **Problem** | Thin Solana markets punish size: one big swap walks the pool and gives away 5–25% of the position. Doing it by hand means watching charts for hours, and a rug can land while you wait. |
+| **What Igris does** | Reads the market from CoinGecko, prices every way to sell (at once, urgent, normal, patient) on live Jupiter quotes, then sells autonomously in checked tranches, and switches to an urgent exit if the token starts to look like a rug. |
+| **Why trust it** | Every decision is logged with the CoinGecko value and endpoint behind it. Every tranche is re-quoted before it is sent. 51 tests cover outages, timed-out swaps, deposits mid-run and rug triggers. |
+
+```mermaid
+flowchart LR
+  CG[CoinGecko API<br/>pools · volume · candles<br/>token info · all-market volume] --> P[Plan<br/>size from depth,<br/>pace from volume,<br/>impact vs price risk]
+  P --> Q{Live Jupiter quote<br/>within the limit?}
+  Q -- yes --> S[Swap to USDC<br/>signed by the agent wallet]
+  Q -- no --> H[Halve the tranche<br/>or wait]
+  H --> Q
+  S --> R[Re-read balances<br/>from the chain]
+  R --> C{Rug check<br/>liquidity · price · sellers}
+  C -- ok --> P
+  C -- danger --> U[Urgent mode]
+  U --> P
+```
 
 ![Igris plan for 5M JUP](docs/plan.png)
+
+**Why the decisions are not made by an LLM.** Igris is an agent in the sense that matters for money: it runs on its own for hours, re-reads the world before every action, and changes course when the data changes. The decisions themselves are deterministic, so every one can be reproduced and checked against the numbers it cites. Language models plan and run exits through Igris's MCP server instead of being trusted to size swaps.
 
 ## How it works
 
@@ -18,12 +40,14 @@ Built for the [Long Tail: AI Agents with CoinGecko Data](https://superteam.fun/e
 2. **Plan the exit.** Each tranche is the smaller of:
    - the largest sale the pools can absorb within the mode's impact limit (constant-product model on the sell-side liquidity), and
    - the mode's share of normal trading volume over one interval. A listed coin is paced on its volume across all markets (arbitrage spreads a DEX sale across them); an unlisted token on its onchain pool volume, using the lower of the last hour and an average hour so a sudden spike does not cause oversizing.
-3. **Compare.** Before selling, Igris quotes the whole position on Jupiter and shows what selling it all at once would cost, next to the plan. If the whole position already fits within the impact limit, it sells it in one swap: splitting it would only add fees and time.
-4. **Sell, one checked tranche at a time.** Before each tranche Igris refreshes the CoinGecko data, re-sizes the tranche, and gets a live Jupiter quote. If everything left can go within the limit, it sells the rest at once. If the measured impact is over the limit it halves the tranche (up to 3 times); if it is still too high, it waits.
-5. **Watch for a rug.** Every step compares the market with how it was at the start. Liquidity pulled, a price crash or heavy sell pressure switches Igris to urgent mode.
-6. **Log every decision** with the CoinGecko numbers behind it, to the terminal and to `logs/*.jsonl`.
+3. **Price the trade-off.** Splitting a sale cuts price impact, but the unsold part rides the market while Igris waits. For selling at once and for each mode, Igris prices the impact with live Jupiter quotes and the price risk with the token's hourly volatility from CoinGecko candles (one standard deviation of a linear sale over the exit's duration, σ·√(T/3)), and recommends the option with the lowest total. The impact cost is pessimistic: it assumes half of each sale's price drop is still there at the next tranche.
+4. **Check the token itself.** From CoinGecko's token info, Igris reports whether mint and freeze authority are still active (a freeze authority can block the exit), how concentrated the holders are, the honeypot flag and the GeckoTerminal score.
+5. **Compare.** Before selling, Igris quotes the whole position on Jupiter and shows what selling it all at once would cost, next to the plan. If the whole position already fits within the impact limit, it sells it in one swap: splitting it would only add fees and time.
+6. **Sell, one checked tranche at a time.** Before each tranche Igris refreshes the CoinGecko data, re-sizes the tranche, and gets a live Jupiter quote. If everything left can go within the limit, it sells the rest at once. If the measured impact is over the limit it halves the tranche (up to 3 times); if it is still too high, it waits.
+7. **Watch for a rug.** Every step compares the market with how it was at the start. Liquidity pulled, a price crash or heavy sell pressure switches Igris to urgent mode.
+8. **Log every decision** with the CoinGecko numbers behind it, to the terminal and to `logs/*.jsonl`.
 
-**Guard mode** runs steps 1 and 5 on a timer before any selling: Igris re-reads the market every few minutes and runs the rug check against the market as it was when the watch began. On two danger readings in a row (one bad data point is never enough to sell on), or a price below your stop-loss, it starts an urgent exit through the same checked steps 2 to 6.
+**Guard mode** runs steps 1, 4 and 7 on a timer before any selling: Igris re-reads the market every few minutes and runs the rug check against the market as it was when the watch began. On two danger readings in a row (one bad data point is never enough to sell on), or a price below your stop-loss, it starts an urgent exit through the same checked steps.
 
 | Mode | Max impact per tranche | Max share of volume |
 |---|---|---|
@@ -39,7 +63,7 @@ Requires Node.js 22.18 or later (runs TypeScript directly, no build step).
 git clone https://github.com/Anurag-S1ngh/igris.git && cd igris
 npm install
 cp .env.example .env    # then add your COINGECKO_API_KEY
-npm test                # 42 tests, no network needed
+npm test                # 51 tests, no network needed
 ```
 
 A free CoinGecko **Demo** key works too: put it in `COINGECKO_API_KEY` and set `COINGECKO_PLAN=demo`. Live swaps are never needed to try Igris: plans, dry runs and guards all use live market data and send nothing.
@@ -60,6 +84,8 @@ Enter a token mint and an amount (or click JUP, BONK or WIF) and press **Plan ex
 
 - what selling it all at once returns, the Igris plan, and how much more it keeps;
 - a chart of price impact by sale size: live Jupiter quotes at ten sizes against CoinGecko's depth model and the mode's limit;
+- **Which way to sell**: selling at once and each mode side by side (number of sales, time, impact cost, price risk), with the recommended one marked; click a mode to re-plan with it;
+- **Token safety**: mint and freeze authority, holders, top-10 concentration, honeypot flag and GeckoTerminal score;
 - the reasoning behind the plan and the CoinGecko market data it used;
 - **Start dry run**: the agent runs against the live market and streams every decision to the page, each with the CoinGecko data behind it;
 - **Guard: sell on a rug signal**, with an optional stop-loss: the agent watches the market and starts the exit itself when the rug check or the stop-loss fires. Set the stop-loss just above the current price to see it fire.
@@ -94,8 +120,8 @@ Igris is also an MCP server, so Claude Desktop, Claude Code, Cursor or any MCP c
 
 | Tool | What it does |
 |---|---|
-| `plan_exit` | Cost of selling at once (live Jupiter quote) vs the Igris plan, with reasoning and CoinGecko citations |
-| `check_market` | Price, liquidity, onchain and all-market volume, buy/sell flow and warning signs for a token |
+| `plan_exit` | Cost of selling at once (live Jupiter quote) vs each mode, with price risk, a recommendation, token safety, reasoning and CoinGecko citations |
+| `check_market` | Price, liquidity, onchain and all-market volume, buy/sell flow, warning signs and token safety for a token |
 | `start_dry_run` | Run the exit agent against the live market (simulated) |
 | `start_guard` | Watch a position and exit (simulated) on a confirmed rug signal or stop-loss |
 | `get_run` / `stop_run` | Read a run's decision log, or stop it |
@@ -153,10 +179,11 @@ CoinGecko data drives every decision. Nothing is hard-coded per token.
 | Endpoint | What Igris uses it for |
 |---|---|
 | `GET /onchain/networks/solana/tokens/{mint}/pools` | Price, liquidity (`reserve_in_usd`), volume (`volume_usd.h1`, `.h24`), buys/sells/buyers/sellers (`transactions.h1`) and `price_change_percentage` across every pool holding the token. Fetched before every tranche. |
-| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly candles for the deepest pool, giving the token's hourly volatility. |
+| `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` | Hourly candles for the deepest pool, giving the token's hourly volatility: the price risk of a slow exit, which sets the recommended pace. |
+| `GET /onchain/networks/solana/tokens/{mint}/info` | Token safety: `mint_authority`, `freeze_authority`, `holders` (count and top-10 share), `is_honeypot` and `gt_score`. Read at the start of every plan, exit and guard. |
 | `GET /simple/price?ids={coin_id}&include_24hr_vol=true` | For tokens CoinGecko lists as coins (`coingecko_coin_id` from the pools response): 24h volume across all markets, which sets the pace of the exit. |
 
-- **Tranche size** comes from pool liquidity; **pace** from trading volume.
+- **Tranche size** comes from pool liquidity; **pace** from trading volume; **which mode to use** from volatility.
 - **The rug check** compares liquidity, price and the seller-to-buyer ratio with the start of the exit.
 - Pools with under $1,000 of liquidity are ignored, and when the token is the quote side of a pool its buys/sells are flipped so they always refer to the token being sold.
 - Every log entry carries `citations`: the CoinGecko value and the endpoint it came from.
@@ -182,11 +209,23 @@ Market data provided by [CoinGecko](https://www.coingecko.com/en/api).
 - A guard needs two danger readings in a row to act, and a CoinGecko outage counts as a missed check, never as a rug signal.
 - No keys are committed: `.env` is git-ignored and `.env.example` holds no real values.
 
+## Limits, stated plainly
+
+- **Dry runs are a range, not a promise.** A simulated tranche is quoted on the live market, which never sees the earlier simulated sales. Igris reports two figures: the live-quote total (the pool refills between sales) and a pessimistic one where half of each sale's price drop is still there at the next tranche.
+- **Price risk is one standard deviation**, from up to 48 hourly candles. It is a size for the risk of waiting, not a forecast.
+- **Fees are not in the comparison.** Each tranche pays a Solana network fee (fractions of a cent) and is exposed to MEV within your slippage limit (1% by default; lower it with `--slippage`).
+- **It sells into USDC only.**
+- **The dashboard keeps runs in memory.** A restart or redeploy clears them; the CLI writes every run to `logs/*.jsonl`.
+
 ## Screenshots
 
-Plan for 5,000,000 JUP: one swap would cost 22.6%; Igris keeps about $212k more.
+Plan for 5,000,000 JUP: one swap would cost 22.75%; Igris keeps about $208k–$213k more.
 
 ![Plan](docs/plan.png)
+
+Every way to sell 5M JUP priced side by side, and what CoinGecko knows about the token.
+
+![Options and token safety](docs/options.png)
 
 Dry run selling 40B BONK: 14 checked tranches, then the agent sees the remaining $25.6k fits under the 1% limit and sells it in one swap.
 

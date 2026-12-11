@@ -50,6 +50,10 @@ export function fakeCoinGecko(states: (Pool | Error)[]): CoinGeckoClient {
       calls++;
       return undefined;
     },
+    async tokenInfo() {
+      calls++;
+      return { mintAuthority: false, freezeAuthority: false, holders: 1000, top10Pct: 30, gtScore: 80 };
+    },
   };
 }
 

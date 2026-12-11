@@ -38,6 +38,19 @@ export interface TokenPools {
   pools: Pool[];
 }
 
+/** Token safety facts from GET /onchain/networks/solana/tokens/{mint}/info. Undefined means CoinGecko does not know. */
+export interface TokenInfo {
+  gtScore?: number;
+  holders?: number;
+  /** Share of the supply held by the 10 largest wallets, in percent. */
+  top10Pct?: number;
+  /** True when someone can still mint new tokens. */
+  mintAuthority?: boolean;
+  /** True when someone can freeze any holder's tokens. */
+  freezeAuthority?: boolean;
+  honeypot?: boolean;
+}
+
 export type Candle = [timestamp: number, open: number, high: number, low: number, close: number, volume: number];
 
 export class CoinGeckoError extends Error {
@@ -60,6 +73,8 @@ export interface CoinGeckoClient {
   ): Promise<Candle[]>;
   /** 24-hour trading volume in USD across every market CoinGecko tracks (exchanges included). */
   coinVolume24h(coinId: string): Promise<number | undefined>;
+  /** Safety facts about the token: authorities, holder concentration, honeypot flag, GeckoTerminal score. */
+  tokenInfo(mint: string): Promise<TokenInfo>;
   /** Number of API calls made so far (shown in the decision log). */
   calls(): number;
 }
@@ -131,6 +146,28 @@ export function parseTokenPools(mint: string, body: any): TokenPools {
   };
 }
 
+const yesNo = (v: unknown): boolean | undefined => (v === "yes" ? true : v === "no" ? false : undefined);
+const optNum = (v: unknown): number | undefined => {
+  if (v === null || v === undefined || v === "") return undefined;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** Parses GET /onchain/networks/solana/tokens/{mint}/info. Fields CoinGecko has no value for stay undefined. */
+export function parseTokenInfo(body: any): TokenInfo {
+  const a = body?.data?.attributes ?? {};
+  // An authority is "no" when revoked; CoinGecko may also give the authority's address when it is set.
+  const authority = (v: unknown) => (typeof v === "string" && v !== "" && v !== "no" && v !== "unknown" ? true : yesNo(v));
+  return {
+    gtScore: optNum(a.gt_score),
+    holders: optNum(a.holders?.count),
+    top10Pct: optNum(a.holders?.distribution_percentage?.top_10),
+    mintAuthority: authority(a.mint_authority),
+    freezeAuthority: authority(a.freeze_authority),
+    honeypot: yesNo(a.is_honeypot),
+  };
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createCoinGecko(cfg: Config["coingecko"], fetchImpl: typeof fetch = fetch): CoinGeckoClient {
@@ -157,6 +194,9 @@ export function createCoinGecko(cfg: Config["coingecko"], fetchImpl: typeof fetc
     async tokenPools(mint) {
       const body = await get(`/onchain/networks/${NETWORK}/tokens/${mint}/pools`, { include: "base_token,quote_token,dex" });
       return parseTokenPools(mint, body);
+    },
+    async tokenInfo(mint) {
+      return parseTokenInfo(await get(`/onchain/networks/${NETWORK}/tokens/${mint}/info`));
     },
     async coinVolume24h(coinId) {
       const body = await get(`/simple/price`, { ids: coinId, vs_currencies: "usd", include_24hr_vol: "true" });

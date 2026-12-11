@@ -8,6 +8,7 @@
 import { assertSellable, runExit, wait, type Deps, type RunOptions, type RunSummary } from "./agent.ts";
 import { fetchSnapshot, type MarketSnapshot } from "./market.ts";
 import { assessRisk, type RiskReport } from "./risk.ts";
+import { describeSafety, fetchSafety } from "./safety.ts";
 
 export interface GuardOptions {
   /** Minutes between market checks. */
@@ -43,7 +44,7 @@ export async function guardPosition(exit: RunOptions, guard: GuardOptions, deps:
   assertSellable(exit.mint);
   const pause = () => wait(guard.fastSec !== undefined ? guard.fastSec * 1000 : guard.checkEveryMin * 60_000, signal);
 
-  const baseline = await fetchSnapshot(cg, exit.mint, { withVolatility: false });
+  const [baseline, safety] = await Promise.all([fetchSnapshot(cg, exit.mint, { withVolatility: false }), fetchSafety(cg, exit.mint)]);
   const sym = baseline.token.symbol;
   log.add(
     "start",
@@ -54,6 +55,9 @@ export async function guardPosition(exit: RunOptions, guard: GuardOptions, deps:
       `. ${exit.live ? "Live: the exit will send real swaps." : "Dry run: the exit will be simulated."}`,
     { citations: baseline.citations },
   );
+  if (safety) {
+    log.add("safety", describeSafety(safety), { data: { level: safety.level, flags: safety.flags, info: safety.info }, citations: safety.citations });
+  }
 
   let checks = 0;
   let streak = 0;

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import * as z from "zod/v4";
 import { runExit, type RunSummary } from "./agent.ts";
 import { analyze } from "./analysis.ts";
+import { describeSafety, fetchSafety } from "./safety.ts";
 import { createCoinGecko } from "./coingecko.ts";
 import { loadConfig } from "./config.ts";
 import { createJupiter } from "./jupiter.ts";
@@ -86,7 +87,18 @@ server.registerTool(
         ? `That is within the ${pct(p.limits.maxImpact)} ${mode} limit, so Igris would sell it in one swap.`
         : `Igris plan (${mode}): ${p.tranches} tranches of about ${usd(p.trancheUsd)}, one every ${p.intervalMin} min, ` +
           `about ${(p.etaMin / 60).toFixed(1)} h in all, roughly ${pct(p.estImpactPerTranche)} impact each. ` +
-          `Keeps about ${usd(a.estSavedUsd)} more than selling at once.`,
+          `Keeps about ${usd(a.estSavedLowUsd)}–${usd(a.estSavedUsd)} more than selling at once` +
+          (a.priceRiskUsd > 0 ? `, with about ±${usd(a.priceRiskUsd)} of price risk on the unsold part while it runs.` : "."),
+      "",
+      "Options (impact cost from live quotes, price risk = 1 standard deviation from CoinGecko hourly volatility):",
+      ...a.options.map(
+        (o) =>
+          `- ${o.id}${o.id === a.recommended ? " (recommended)" : ""}: ${o.tranches} sale${o.tranches === 1 ? "" : "s"}, ${(o.etaMin / 60).toFixed(1)} h, ` +
+          `impact cost ${usd(o.impactCostUsd)}, price risk ${o.priceRiskUsd > 0 ? `±${usd(o.priceRiskUsd)}` : "none"}, total ${usd(o.totalUsd)}`,
+      ),
+      a.recommendedWhy,
+      "",
+      a.safety ? describeSafety(a.safety) : "Token safety: CoinGecko token info unavailable.",
       "",
       "Why:",
       ...p.reasoning.map((r) => `- ${r}`),
@@ -102,7 +114,12 @@ server.registerTool(
       fitsAtOnce: a.fitsAtOnce,
       plan: { mode: p.mode, tranches: p.tranches, trancheUsd: p.trancheUsd, intervalMin: p.intervalMin, etaMin: p.etaMin, binding: p.binding },
       estSavedUsd: a.estSavedUsd,
-      citations: s.citations,
+      estSavedLowUsd: a.estSavedLowUsd,
+      priceRiskUsd: a.priceRiskUsd,
+      options: a.options,
+      recommended: a.recommended,
+      safety: a.safety,
+      citations: [...s.citations, ...(a.safety?.citations ?? [])],
     });
   },
 );
@@ -113,12 +130,13 @@ server.registerTool(
     title: "Check a token's market and rug signals",
     description:
       "Reads a Solana token's live market from CoinGecko onchain data: price, liquidity across pools, onchain and all-market volume, " +
-      "buys and sells in the last hour, and warning signs (a price crash over the last hour, heavy sell pressure).",
+      "buys and sells in the last hour, warning signs (a price crash over the last hour, heavy sell pressure), and token safety " +
+      "(mint and freeze authority, holder concentration, honeypot flag, GeckoTerminal score).",
     inputSchema: z.object({ mint: mintSchema }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   },
   async ({ mint }) => {
-    const s = await fetchSnapshot(cg, mint, { withVolatility: true });
+    const [s, safety] = await Promise.all([fetchSnapshot(cg, mint, { withVolatility: true }), fetchSafety(cg, mint)]);
     // With one snapshot, the check can only see what CoinGecko's own windows show: the last hour.
     const risk = assessRisk(s, s);
     const lines = [
@@ -130,8 +148,9 @@ server.registerTool(
       `Price change: ${s.priceChangePct.h1 ?? "?"}% 1h, ${s.priceChangePct.h24 ?? "?"}% 24h` +
         (s.hourlyVolatilityPct !== undefined ? `; hourly volatility ${s.hourlyVolatilityPct.toFixed(2)}%` : ""),
       risk.signals.length ? `Warning signs (${risk.level}): ${risk.signals.map((x) => x.message).join(" ")}` : "No warning signs in the last hour.",
+      safety ? describeSafety(safety) : "Token safety: CoinGecko token info unavailable.",
     ];
-    return text(lines.join("\n"), { snapshot: s, risk });
+    return text(lines.join("\n"), { snapshot: s, risk, safety });
   },
 );
 

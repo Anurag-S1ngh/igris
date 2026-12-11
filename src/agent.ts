@@ -7,8 +7,9 @@ import { USDC_MINT } from "./config.ts";
 import { fromBaseUnits, measuredImpact, toBaseUnits, type JupiterClient, type Quote } from "./jupiter.ts";
 import type { DecisionLog } from "./log.ts";
 import { fetchSnapshot, type MarketSnapshot } from "./market.ts";
-import { MODES, planExit, type ExitPlan, type Mode } from "./planner.ts";
+import { averageCarry, CARRY_PER_TRANCHE, cpmmPriceDrop, MODES, planExit, priceRiskUsd, type ExitPlan, type Mode } from "./planner.ts";
 import { assessRisk } from "./risk.ts";
+import { describeSafety, fetchSafety } from "./safety.ts";
 import { signAndSend, tokenBalance } from "./wallet.ts";
 
 const USDC_DECIMALS = 6;
@@ -58,6 +59,8 @@ export interface RunSummary {
   tranches: number;
   soldTokens: number;
   receivedUsdc: number;
+  /** Dry runs only: proceeds if half of each simulated sale's price drop is still there at the next tranche. */
+  receivedUsdcLow?: number;
   avgPriceUsd: number;
   startPriceUsd: number;
   allAtOnceUsdc?: number;
@@ -106,7 +109,7 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
   assertSellable(opts.mint);
 
   // 1. Read the market.
-  const baseline = await fetchSnapshot(cg, opts.mint, { withVolatility: true });
+  const [baseline, safety] = await Promise.all([fetchSnapshot(cg, opts.mint, { withVolatility: true }), fetchSafety(cg, opts.mint)]);
   const sym = baseline.token.symbol;
   const decimals = await mintDecimals(conn, opts.mint, baseline.token.decimals);
   log.add(
@@ -114,6 +117,9 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
     `Exiting ${sym} (${baseline.token.name}) at ${usd(baseline.priceUsd)}. ${opts.live ? "LIVE: real swaps from " + signer!.publicKey.toBase58() : "Dry run: nothing is sent on chain."}`,
     { data: { mint: opts.mint, decimals, live: opts.live, topPools: baseline.topPools }, citations: baseline.citations },
   );
+  if (safety) {
+    log.add("safety", describeSafety(safety), { data: { level: safety.level, flags: safety.flags, info: safety.info }, citations: safety.citations });
+  }
 
   // 2. Work out the position.
   let targetRaw: bigint;
@@ -144,19 +150,30 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
   const allAtOnceUsdc = fromBaseUnits(whole.outAmount, USDC_DECIMALS);
   const fairUsdc = positionTokens * (Number(ref.outAmount) / Number(ref.inAmount)) * 10 ** (decimals - USDC_DECIMALS);
   const savedUsd = fairUsdc * (wholeImpact - trancheImpact);
+  const savedLowUsd = fairUsdc * (wholeImpact - trancheImpact - averageCarry(trancheImpact, plan.tranches));
+  const riskUsd = priceRiskUsd(plan.positionUsd, baseline.hourlyVolatilityPct, plan.etaMin);
   const fitsAtOnce = wholeImpact <= MODES[mode].maxImpact;
+  const riskText =
+    riskUsd > 0
+      ? ` While it sells, the unsold part rides the market: about ±${usd(riskUsd)} (one standard deviation over ${(plan.etaMin / 60).toFixed(1)} h at ${baseline.hourlyVolatilityPct!.toFixed(2)}% hourly volatility, CoinGecko candles).` +
+        (riskUsd > savedLowUsd ? " That is more than the impact it saves: a faster mode may be the better trade." : "")
+      : "";
   log.add(
     "compare",
     `Selling everything at once returns ${usd(allAtOnceUsdc)} (${pct(wholeImpact)} price impact, live Jupiter quote). ` +
       (fitsAtOnce
         ? `That is within the ${pct(MODES[mode].maxImpact)} limit, so Igris sells it in one swap.`
-        : `In ${plan.tranches} tranches each costs about ${pct(trancheImpact)}, keeping roughly ${usd(Math.max(0, savedUsd))} more.`),
+        : `In ${plan.tranches} tranches each costs about ${pct(trancheImpact)}, keeping roughly ${usd(Math.max(0, savedLowUsd))}–${usd(Math.max(0, savedUsd))} more ` +
+          `(the lower figure assumes half of each sale's price drop is still there at the next tranche).${riskText}`),
     {
       data: {
         allAtOnce: { outUsdc: allAtOnceUsdc, measuredImpact: wholeImpact, jupiterImpact: whole.jupiterPriceImpact, route: whole.route },
         perTranche: { measuredImpact: trancheImpact, jupiterImpact: firstTranche.jupiterPriceImpact, route: firstTranche.route },
         modelImpact: { allAtOnce: plan.estImpactAllAtOnce, perTranche: plan.estImpactPerTranche },
         estSavedUsd: savedUsd,
+        estSavedLowUsd: savedLowUsd,
+        priceRiskUsd: riskUsd,
+        hourlyVolatilityPct: baseline.hourlyVolatilityPct,
       },
     },
   );
@@ -181,6 +198,11 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
   // Fund button stays usable) never make the agent forget what it already sold.
   let soldRaw = 0n;
   let usdcRaw = 0n;
+  // Dry runs quote every tranche on the live market, which never sees the earlier simulated sales.
+  // usdcLow is the pessimistic count: each sale also pays the price drop of the earlier ones that
+  // has not recovered, with CARRY_PER_TRANCHE of it left at each next tranche.
+  let usdcLow = 0;
+  let carried = 0;
   let holds = 0;
   let failures = 0;
   let snap: MarketSnapshot = baseline;
@@ -326,6 +348,8 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
       } else {
         soldRaw += q.inAmount;
         usdcRaw += q.outAmount;
+        usdcLow += gotUsdc * (1 - carried);
+        carried = CARRY_PER_TRANCHE * (carried + cpmmPriceDrop(impact));
       }
       summary.tranches = n;
       failures = 0;
@@ -370,13 +394,19 @@ export async function runExit(opts: RunOptions, deps: Deps): Promise<RunSummary>
   summary.soldTokens = fromBaseUnits(soldRaw, decimals);
   summary.receivedUsdc = fromBaseUnits(usdcRaw, USDC_DECIMALS);
   summary.avgPriceUsd = summary.soldTokens > 0 ? summary.receivedUsdc / summary.soldTokens : 0;
+  if (!opts.live) summary.receivedUsdcLow = usdcLow;
 
   const diff = summary.receivedUsdc - allAtOnceUsdc;
-  const vsOneShot =
-    summary.stoppedBecause === "done" && soldRaw === targetRaw && summary.tranches > 1
-      ? ` Selling it all at once would have returned ${usd(allAtOnceUsdc)}: Igris got ${usd(Math.abs(diff))} ${diff >= 0 ? "more" : "less"}.`
-      : "";
-  const dryNote = opts.live ? "" : " (Dry run: each tranche was quoted on the live market, without the price effect of the earlier simulated sales.)";
+  const full = summary.stoppedBecause === "done" && soldRaw === targetRaw && summary.tranches > 1;
+  const diffLow = usdcLow - allAtOnceUsdc;
+  const more = (d: number) => `${usd(Math.abs(d))} ${d >= 0 ? "more" : "less"}`;
+  const vsOneShot = !full
+    ? ""
+    : opts.live
+      ? ` Selling it all at once would have returned ${usd(allAtOnceUsdc)}: Igris got ${more(diff)}.`
+      : ` Selling it all at once would have returned ${usd(allAtOnceUsdc)}: Igris got ${more(diff)} on live quotes, ` +
+        `or ${more(diffLow)} if half of each sale's price drop was still there at the next tranche.`;
+  const dryNote = opts.live ? "" : " (Dry run: nothing was sent; each tranche was quoted on the live market.)";
   log.add(
     "done",
     `Stopped (${summary.stoppedBecause}). Sold ${tok(summary.soldTokens, sym)} in ${summary.tranches} ${summary.tranches === 1 ? "swap" : "tranches"} for ${usd(summary.receivedUsdc)}, ` +

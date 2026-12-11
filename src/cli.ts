@@ -49,7 +49,7 @@ Options:
 `;
 
 const COLORS: Record<LogEntry["kind"], string> = {
-  start: "36", watch: "90", plan: "35", compare: "35", risk: "33", mode: "33", quote: "90",
+  start: "36", safety: "33", watch: "90", plan: "35", compare: "35", risk: "33", mode: "33", quote: "90",
   sell: "32", hold: "33", done: "36", error: "31",
 };
 

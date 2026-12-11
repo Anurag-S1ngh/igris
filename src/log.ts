@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Citation } from "./market.ts";
 
-export type EntryKind = "start" | "watch" | "plan" | "compare" | "risk" | "mode" | "quote" | "sell" | "hold" | "done" | "error";
+export type EntryKind = "start" | "safety" | "watch" | "plan" | "compare" | "risk" | "mode" | "quote" | "sell" | "hold" | "done" | "error";
 
 export interface LogEntry {
   t: string;

@@ -166,3 +166,46 @@ export function planExit(market: Pick<MarketSnapshot, "priceUsd" | "liquidityUsd
     reasoning,
   };
 }
+
+// ---------- costs that splitting a sale brings with it ----------
+
+/**
+ * Share of each sale's price drop assumed still present at the next tranche. Splitting only beats a
+ * single swap if the pool refills between sales (arbitrage, new buyers); this is the pessimistic case.
+ */
+export const CARRY_PER_TRANCHE = 0.5;
+
+/**
+ * How far the pool price falls after a sale with execution impact `f` on a constant-product pool.
+ * The average price paid is (1 - f) of the starting price; the price left behind is (1 - f)^2.
+ */
+export function cpmmPriceDrop(f: number): number {
+  const c = Math.min(Math.max(f, 0), 1);
+  return 1 - (1 - c) ** 2;
+}
+
+/**
+ * Average extra price drop each tranche meets from earlier sales that the market has not yet absorbed,
+ * with CARRY_PER_TRANCHE of the drop left at each next tranche. 0 for a single swap.
+ */
+export function averageCarry(trancheImpact: number, tranches: number, carry = CARRY_PER_TRANCHE): number {
+  if (tranches <= 1) return 0;
+  const drop = cpmmPriceDrop(trancheImpact);
+  let c = 0;
+  let sum = 0;
+  for (let k = 0; k < tranches; k++) {
+    sum += c;
+    c = carry * (c + drop);
+  }
+  return sum / tranches;
+}
+
+/**
+ * One standard deviation of what the unsold part of the position can gain or lose while the exit runs.
+ * Selling evenly over T hours, the average sale price drifts with variance sigma^2 * T / 3, so the
+ * proceeds move by about positionUsd * sigma * sqrt(T / 3), where sigma is the hourly volatility.
+ */
+export function priceRiskUsd(positionUsd: number, hourlyVolatilityPct: number | undefined, etaMin: number): number {
+  if (hourlyVolatilityPct === undefined || !(etaMin > 0)) return 0;
+  return positionUsd * (hourlyVolatilityPct / 100) * Math.sqrt(etaMin / 60 / 3);
+}

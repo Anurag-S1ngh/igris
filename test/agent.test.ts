@@ -29,6 +29,13 @@ test("a dry run sells the whole position in tranches, within the impact limit", 
   // Tranching beats dumping it all at once.
   assert.ok(s.receivedUsdc > s.allAtOnceUsdc!);
   assert.ok(log.entries.some((e) => e.kind === "compare"));
+  // The pessimistic count charges later sales for the earlier ones' unrecovered price drop.
+  assert.ok(s.receivedUsdcLow! < s.receivedUsdc, "the pessimistic figure is lower");
+  assert.ok(s.receivedUsdcLow! > s.receivedUsdc * 0.95, "but only by the carried impact");
+  assert.match(log.entries.at(-1)!.summary, /half of each sale's price drop/);
+  // Token safety is read from CoinGecko and logged before the plan.
+  const kinds = log.entries.map((e) => e.kind);
+  assert.ok(kinds.indexOf("safety") > -1 && kinds.indexOf("safety") < kinds.indexOf("plan"));
 });
 
 test("liquidity being pulled mid-exit switches the agent to urgent mode", async () => {
