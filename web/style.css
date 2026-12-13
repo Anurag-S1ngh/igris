@@ -197,7 +197,7 @@ button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(
 .chart .whole { fill: var(--bad); stroke: #fff; stroke-width: 2; }
 .chart .tag { fill: var(--text); font-size: 12px; font-family: var(--sans); font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
 
-.two { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-top: 16px; align-items: start; }
+.two { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; margin-top: 16px; align-items: start; }
 .two .panel + .panel { margin-top: 0; }
 .reasons { margin: 0; padding-left: 18px; display: grid; gap: 8px; color: var(--text); font-size: 15px; }
 .reasons li.warn { color: var(--warn); }
@@ -207,10 +207,10 @@ button.ghost { background: var(--bg); color: var(--text); border: 1px solid var(
 .market dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-family: var(--mono); font-size: 13px; }
 
 .options { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.options th { text-align: right; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.options td { white-space: nowrap; text-align: right; padding: 10px 8px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
+.options th { text-align: right; color: var(--muted); font-weight: 500; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+.options td { white-space: nowrap; text-align: right; padding: 10px 6px; border-bottom: 1px solid var(--line); font-family: var(--mono); }
 .options th:first-child, .options td:first-child { text-align: left; font-family: var(--sans); font-weight: 500; }
-.options td small { color: var(--muted); }
+.options td small { display: block; color: var(--muted); font-size: 11px; }
 .options tr.pick { cursor: pointer; }
 .options tr.pick:hover td { background: var(--alt); }
 .options .row-pick {

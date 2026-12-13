@@ -8,7 +8,7 @@ It can also **guard** a position you are not selling yet: it watches the token's
 
 Built for the [Long Tail: AI Agents with CoinGecko Data](https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data) track.
 
-> Example, from live data on 11 Dec 2026: selling 5,000,000 JUP ($952k) in one swap had **22.75%** price impact. Igris's plan (78 tranches over about 6.4 hours) keeps about **$208k–$213k** more, against about ±$14k of price risk while it sells, which is why it recommends that pace over the slower one.
+> Example, from live data on 11 Dec 2026: selling 5,000,000 JUP ($938k) in one swap had **21.81%** price impact. Igris's plan (75 tranches over about 6.2 hours) keeps about **$199k–$204k** more, against about ±$13k of price risk while it sells, which is why it recommends that pace over the slower one.
 
 | | |
 |---|---|
@@ -219,19 +219,19 @@ Market data provided by [CoinGecko](https://www.coingecko.com/en/api).
 
 ## Screenshots
 
-Plan for 5,000,000 JUP: one swap would cost 22.75%; Igris keeps about $208k–$213k more.
+Plan for 5,000,000 JUP: one swap would cost 21.81%; Igris keeps about $199k–$204k more.
 
 ![Plan](docs/plan.png)
 
-Every way to sell 5M JUP priced side by side, and what CoinGecko knows about the token.
+Every way to sell 5M JUP priced side by side: Normal has the lowest impact cost plus price risk. CoinGecko's token info flags that the 10 largest wallets hold 64.7% of the supply.
 
 ![Options and token safety](docs/options.png)
 
-Dry run selling 40B BONK: 14 checked tranches, then the agent sees the remaining $25.6k fits under the 1% limit and sells it in one swap.
+Dry run selling 400,000 WIF: four checked tranches, then a live quote shows the remaining 84,860 WIF fits under the 1% limit, so it sells them in one swap. It ends $970 ahead of selling at once on live quotes ($610 in the pessimistic case).
 
 ![Run](docs/run.png)
 
-Guard mode: the agent watches WIF, the stop-loss fires on the first check, and it exits on its own in urgent mode.
+Guard mode: the agent watches 15B BONK, the stop-loss (set above the price to show it firing) triggers on the first check, and it exits on its own in urgent mode.
 
 ![Guard](docs/guard.png)
 
